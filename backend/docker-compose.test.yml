@@ -1,0 +1,24 @@
+# ===========================================
+# Chapter 5: Test Database (Isolated)
+# ===========================================
+# 테스트 전용 PostgreSQL 컨테이너
+# 개발 DB(5432)와 충돌하지 않도록 5433 포트 사용
+# tmpfs로 메모리에 저장하여 빠르고 종료 시 자동 삭제
+
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: todo-postgres-test
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: todo_db_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 10

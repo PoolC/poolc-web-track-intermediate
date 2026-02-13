@@ -1,0 +1,103 @@
+// Prisma Schema for TODO API
+// Documentation: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===========================================
+// Chapter 3: Database Models
+// ===========================================
+
+/// User model for authentication
+/// @map annotations convert camelCase field names to snake_case in the database
+/// e.g., hashedPassword -> hashed_password, createdAt -> created_at
+model User {
+  id             Int      @id @default(autoincrement())
+  email          String   @unique
+  hashedPassword String   @map("hashed_password")
+  name           String
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  // TODO: Define the relationship with Todo model
+  // A user can have many todos (one-to-many relationship)
+  //
+  // Syntax: todos Todo[]
+  //
+  // This creates a virtual field that doesn't exist in the database
+  // but allows you to query a user's todos easily:
+  //   const userWithTodos = await prisma.user.findUnique({
+  //     where: { id: 1 },
+  //     include: { todos: true }
+  //   });
+
+  @@map("users")
+}
+
+/// Todo model
+model Todo {
+  id          Int        @id @default(autoincrement())
+  title       String
+  description String?
+  status      TodoStatus @default(PENDING)
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  // TODO: Define the relationship with User model
+  // Each todo belongs to a user (many-to-one relationship)
+  //
+  // You need to add TWO things:
+  // 1. The foreign key field: userId Int @map("user_id")
+  //    (@map for snake_case consistency with other columns)
+  // 2. The relation field: user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  //
+  // ============================================
+  // Int vs Int? (Required vs Optional userId)
+  // ============================================
+  //
+  // In this project, we use REQUIRED userId (Int, not Int?):
+  //
+  //   userId Int           ← Every todo MUST belong to a user
+  //   userId Int?          ← Todo CAN exist without a user (anonymous/public)
+  //
+  // Use REQUIRED (Int) when:
+  //   - All content must be owned by a user
+  //   - You want database-level enforcement of ownership
+  //   - This is the most common pattern for user-generated content
+  //
+  // Use OPTIONAL (Int?) when:
+  //   - You need "system" or "anonymous" content
+  //   - Content can exist independently of users
+  //   - Users can be deleted while preserving their content
+  //
+  // For this TODO app, we use REQUIRED because:
+  //   - All todos must belong to a user (no anonymous todos)
+  //   - When a user is deleted, their todos should also be deleted (Cascade)
+  //
+  // ============================================
+  //
+  // onDelete: Cascade means when a user is deleted, all their todos are also deleted
+  //
+  // After adding the relation fields, also add indexes for frequently queried fields:
+  //   @@index([userId])
+  //   @@index([status])
+  //
+  // Indexes speed up queries that filter by these columns (e.g., "find all todos for user X").
+  //
+  // After adding these, run: npx prisma migrate dev --name add-user-todo-relation
+
+  @@map("todos")
+}
+
+/// Todo status enum
+enum TodoStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
